@@ -43,7 +43,6 @@
     "@oclif/core": "^5.1.17",
     "@oclif/plugin-autocomplete": "^4.0.6",
     "@oclif/plugin-help": "^7.0.13",
-    "secure-remove": "^2.0.0",
     "tmp": "^0.2.7",
     "tslib": "^2.9.1"
   },

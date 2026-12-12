@@ -1,8 +1,8 @@
 import password from '@inquirer/password'
 import {Command, Flags} from '@oclif/core'
 import * as childProcess from 'node:child_process'
+import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
-import secureRemove from 'secure-remove'
 import * as tmp from 'tmp'
 
 import {FORMAT_VERSION} from './encryption'
@@ -62,22 +62,56 @@ export async function promptPassword(message = 'Password'): Promise<string> {
   return prompts.password(message)
 }
 
+/**
+ * Best effort: overwrite a regular file's contents with random bytes, in place, and flush them
+ * to disk. This guarantees nothing. Copy-on-write filesystems (APFS, Btrfs, ZFS), SSD wear
+ * leveling, journaling and editors that save by writing a new file and renaming it can all leave
+ * the old bytes on disk. It only helps where the filesystem overwrites in place.
+ *
+ * Opens with 'r+', not 'w': 'w' truncates first, which frees the old blocks so the random bytes
+ * land somewhere else. Never follows a symlink, so it can only ever overwrite the file at filepath.
+ */
+export function overwriteWithRandomBytes(filepath: string): void {
+  const linkStat = fs.lstatSync(filepath)
+  if (!linkStat.isFile()) throw new Error(`${filepath} is not a regular file`)
+  const fd = fs.openSync(filepath, 'r+')
+  try {
+    // Make sure what was opened is what lstat saw, not a symlink swapped in since.
+    const stat = fs.fstatSync(fd)
+    if (stat.ino !== linkStat.ino || stat.dev !== linkStat.dev) throw new Error(`${filepath} changed while opening it`)
+    const chunkSize = 64 * 1024
+    for (let position = 0; position < stat.size;) {
+      const chunk = crypto.randomBytes(Math.min(chunkSize, stat.size - position))
+      for (let offset = 0; offset < chunk.length;) {
+        offset += fs.writeSync(fd, chunk, offset, chunk.length - offset, position + offset)
+      }
+
+      position += chunk.length
+    }
+
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+}
+
 export async function withTempFile(cb: (tmpfilepath: string) => Promise<void>) {
-  const tmpFile = tmp.fileSync()
+  const tmpFile = tmp.fileSync() // mode 0600, in the per-user temp directory
   try {
     await cb(tmpFile.name)
   } finally {
-    if (fs.existsSync(tmpFile.name)) {
-      try {
-        // The callback may have left it read-only (see read); shredding needs write access.
+    try {
+      // lstat, not exists: don't follow a symlink, and still remove a dangling one.
+      if (fs.lstatSync(tmpFile.name, {throwIfNoEntry: false})?.isFile()) {
+        // The callback may have left it read-only (see read); overwriting needs write access.
         fs.chmodSync(tmpFile.name, 0o600)
-        logInfoToStderr(`shredding ${tmpFile.name}`)
-        await secureRemove(tmpFile.name) // shred evidence
-      } finally {
-        // Delete the plaintext even if shredding failed.
-        logInfoToStderr(`removing ${tmpFile.name}`)
-        tmpFile.removeCallback()
+        logInfoToStderr(`overwriting ${tmpFile.name}`)
+        overwriteWithRandomBytes(tmpFile.name)
       }
+    } finally {
+      // Delete the plaintext even if overwriting failed.
+      logInfoToStderr(`removing ${tmpFile.name}`)
+      tmpFile.removeCallback()
     }
   }
 }

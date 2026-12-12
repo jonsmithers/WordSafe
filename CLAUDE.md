@@ -53,8 +53,12 @@ npx eslint src/ # lint (tests are not linted yet; see below)
 
 - Decrypt fully in memory and verify the auth tag before plaintext goes
   anywhere: the editor, a temp file, or disk.
-- Plaintext reaches disk only through `withTempFile`, which shreds and always
-  deletes the file, even if the editor or shredding fails.
+- Plaintext reaches disk only through `withTempFile`, which overwrites and
+  always deletes the file, even if the editor or overwriting fails. The
+  overwrite (`overwriteWithRandomBytes`) is best effort only: on APFS and
+  other copy-on-write filesystems, and on SSDs, the old bytes can survive. Don't
+  describe it as secure deletion. It opens with `r+` (`w` truncates first) and
+  never follows a symlink.
 - Save only through `encryption.encryptToFile`. It decrypts the new
   ciphertext again and compares it before writing, then replaces the file
   atomically (temp file + rename), keeping its permissions and writing through
