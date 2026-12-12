@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 
 import encryption from '../encryption'
 import {
-  openFile, SHARED_FLAGS, withTempFile, WordsafeCommand,
+  openFile, reportOldFormat, SHARED_FLAGS, withTempFile, WordsafeCommand,
 } from '../utils'
 
 export default class Read extends WordsafeCommand {
@@ -30,16 +30,13 @@ export default class Read extends WordsafeCommand {
 
     const editor = flags.editor!
     const password = await cli.prompt('Password', {required: false, type: 'hide'})
+    const {formatVersion, plaintext} = await encryption.decryptFile(args.file!, password, {
+      legacyDecryption: flags['legacy-decrypt'],
+      legacyLegacyDecryption: flags['legacy-legacy-decrypt'],
+    })
+    reportOldFormat(args.file!, formatVersion, {upgraded: false})
     await withTempFile(async tmpFile => {
-      await encryption.filenames.decrypt(
-        args.file!,
-        tmpFile,
-        password,
-        {
-          legacyDecryption: flags['legacy-decrypt'],
-          legacyLegacyDecryption: flags['legacy-legacy-decrypt'],
-        },
-      )
+      fs.writeFileSync(tmpFile, plaintext)
       fs.chmodSync(tmpFile, 0o400) // make file readonly
       await openFile(editor, tmpFile)
       fs.chmodSync(tmpFile, 0o200)

@@ -1,9 +1,10 @@
 import {Command, Flags} from '@oclif/core'
 import * as childProcess from 'node:child_process'
 import * as fs from 'node:fs'
-import {Readable} from 'node:stream'
 import secureRemove from 'secure-remove'
 import * as tmp from 'tmp'
+
+import {FORMAT_VERSION} from './encryption'
 
 export function openFile(editor: string, filepath: string) {
   return new Promise((resolve, reject) => {
@@ -30,22 +31,18 @@ export async function withTempFile(cb: (tmpfilepath: string) => Promise<void>) {
   }
 }
 
-export function stringToStream(str: string): Readable {
-  // https://stackoverflow.com/questions/12755997/how-to-create-streams-from-string-in-node-js
-  let str2 = str
-  if (str2.slice(-1) !== '\n') {
-    str2 += '\n' // Adhere to POSIX
-  }
-
-  const stream = new Readable()
-  stream._read = () => {/* nothing */}
-  stream.push(str2)
-  stream.push(null)
-  return stream
+export function logInfoToStderr(s: string) {
+  console.error(s)
 }
 
-function logInfoToStderr(s: string) {
-  console.error(s);
+/** Tell the user about a file in an old format, and whether it was just upgraded. */
+export function reportOldFormat(file: string, formatVersion: number, {upgraded}: {upgraded: boolean}) {
+  if (formatVersion >= FORMAT_VERSION) return
+  if (upgraded) {
+    logInfoToStderr(`Upgraded ${file} to WordSafe format v${FORMAT_VERSION} (Argon2id + AES-256-GCM).`)
+  } else {
+    logInfoToStderr(`Note: ${file} uses an older, weaker format. Run \`wordsafe upgrade ${file}\` (or edit it) to convert it to format v${FORMAT_VERSION}.`)
+  }
 }
 
 export abstract class WordsafeCommand extends Command {

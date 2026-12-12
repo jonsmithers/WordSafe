@@ -1,11 +1,10 @@
 import {Args, Flags} from '@oclif/core'
 import {cli} from 'cli-ux'
-import CombinedStream from 'combined-stream'
 import * as fs from 'node:fs'
 
 import encryption from '../encryption'
 import {
-  makeDateStr, openFile, SHARED_FLAGS, stringToStream, withTempFile, WordsafeCommand,
+  makeDateStr, openFile, reportOldFormat, SHARED_FLAGS, withTempFile, WordsafeCommand,
 } from '../utils'
 
 export default class Push extends WordsafeCommand {
@@ -31,12 +30,9 @@ export default class Push extends WordsafeCommand {
     const editor = flags.editor!
     const password = await cli.prompt('Password', {required: false, type: 'hide'})
 
-    // check that we can decrypt without throwing any error
-    await withTempFile(async testFile => {
-      await encryption.filenames.decrypt(args.file!, testFile, password)
-    })
+    // check the password before the user types anything
+    await encryption.decryptFile(args.file!, password)
 
-    // open empty file
     await withTempFile(async emptyTmpFile => {
       if (flags['prepend-date-visibly']) {
         fs.writeFileSync(emptyTmpFile, makeDateStr() + '\n')
@@ -44,18 +40,15 @@ export default class Push extends WordsafeCommand {
 
       await openFile(editor, emptyTmpFile)
 
-      // decrypt real file, and concatenate
-      await withTempFile(async decryptedTmpFile => {
-        await encryption.filenames.decrypt(args.file!, decryptedTmpFile, password)
-        const combinedStream = new CombinedStream()
-        combinedStream.append(fs.createReadStream(decryptedTmpFile))
-        if (flags['prepend-date']) {
-          combinedStream.append(stringToStream(makeDateStr()))
-        }
-
-        combinedStream.append(fs.createReadStream(emptyTmpFile))
-        await encryption.streams.encrypt(combinedStream as unknown as fs.ReadStream, fs.createWriteStream(args.file!), password)
-      })
+      // decrypt again in case the file changed while the editor was open
+      const {formatVersion, plaintext} = await encryption.decryptFile(args.file!, password)
+      const combined = Buffer.concat([
+        plaintext,
+        Buffer.from(flags['prepend-date'] ? makeDateStr() : ''),
+        fs.readFileSync(emptyTmpFile),
+      ])
+      await encryption.encryptToFile(combined, args.file!, password)
+      reportOldFormat(args.file!, formatVersion, {upgraded: true})
     })
   }
 }

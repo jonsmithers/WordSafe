@@ -3,7 +3,7 @@ import {cli} from 'cli-ux'
 import * as fs from 'node:fs'
 
 import encryption from '../encryption'
-import {stringToStream, WordsafeCommand} from '../utils'
+import {WordsafeCommand} from '../utils'
 
 export default class Init extends WordsafeCommand {
   static args = {
@@ -19,11 +19,18 @@ export default class Init extends WordsafeCommand {
 
   async run() {
     const {args} = await this.parse(Init)
+    const file = args.file!
+
+    if (fs.existsSync(file)) {
+      this.error(`${file} already exists. Refusing to overwrite it.`)
+    }
 
     const password = await cli.prompt('Password', {required: false, type: 'hide'})
-    const file = args.file!
-    const unencryptedStream = stringToStream('Welcome to your encrypted text file :-)')
-    await encryption.streams.encrypt(unencryptedStream, fs.createWriteStream(file), password)
-    .catch(this.error)
+    const confirmation = await cli.prompt('Confirm password', {required: false, type: 'hide'})
+    if (password !== confirmation) {
+      this.error('Passwords do not match.')
+    }
+
+    await encryption.encryptToFile(Buffer.from('Welcome to your encrypted text file :-)\n'), file, password)
   }
 }

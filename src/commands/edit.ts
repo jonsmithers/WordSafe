@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 
 import encryption from '../encryption'
 import {
-  makeDateStr, openFile, SHARED_FLAGS, withTempFile, WordsafeCommand,
+  makeDateStr, openFile, reportOldFormat, SHARED_FLAGS, withTempFile, WordsafeCommand,
 } from '../utils'
 
 export default class Edit extends WordsafeCommand {
@@ -31,17 +31,19 @@ export default class Edit extends WordsafeCommand {
 
     const editor = flags.editor!
     const password = await cli.prompt('Password', {required: false, type: 'hide'})
+    const {formatVersion, plaintext} = await encryption.decryptFile(args.file!, password, {
+      legacyDecryption: flags['legacy-decrypt'],
+      legacyLegacyDecryption: flags['legacy-legacy-decrypt'],
+    })
     await withTempFile(async tmpFile => {
-      await encryption.filenames.decrypt(args.file!, tmpFile, password, {
-        legacyDecryption: flags['legacy-decrypt'],
-        legacyLegacyDecryption: flags['legacy-legacy-decrypt'],
-      })
+      fs.writeFileSync(tmpFile, plaintext)
       if (flags['append-date']) {
         fs.appendFileSync(tmpFile, makeDateStr())
       }
 
       await openFile(editor, tmpFile)
-      await encryption.filenames.encrypt(tmpFile, args.file!, password)
+      await encryption.encryptToFile(fs.readFileSync(tmpFile), args.file!, password)
     })
+    reportOldFormat(args.file!, formatVersion, {upgraded: true})
   }
 }

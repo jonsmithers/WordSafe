@@ -7,7 +7,7 @@
   },
   "bugs": "https://github.com/jonsmithers/wordsafe/issues",
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=24.7.0"
   },
   "files": [
     "/bin",
@@ -34,7 +34,7 @@
     "postpack": "rm -f oclif.manifest.json",
     "posttest": "eslint src/",
     "prepack": "rm -rf lib && tsc -b && oclif manifest && oclif readme",
-    "test": "nyc --extension .ts mocha --forbid-only \"test/**/*.test.ts\"",
+    "test": "TS_NODE_PROJECT=test/tsconfig.json nyc --extension .ts mocha --forbid-only \"test/**/*.test.ts\"",
     "version": "oclif readme && git add README.md"
   },
   "types": "lib/index.d.ts",

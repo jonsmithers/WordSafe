@@ -1,0 +1,12 @@
+{
+  "node-option": [
+    "no-experimental-strip-types"
+  ],
+  "require": "ts-node/register",
+  "extension": [
+    "ts"
+  ],
+  "recursive": true,
+  "reporter": "spec",
+  "timeout": 20000
+}

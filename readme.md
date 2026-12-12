@@ -19,15 +19,36 @@ wordsafe read journal.txt --editor=vim                            # show encrypt
 wordsafe edit journal.txt --editor=nano                           # edit encrypted file (re-encrypts when editor closes)
 wordsafe push journal.txt --editor=vim --prepend-date-visibly     # open blank document and append to encrypted file when editor closes
 wordsafe push journal.txt --editor='gvim --nofork' --prepend-date # gvim!
+wordsafe upgrade journal.txt                                      # convert a file from an older WordSafe to the current format
 wordsafe help                                                     # view main documentation
 wordsafe help edit                                                # view documentation on edit command
 wordsafe help push                                                # view documentation on push command
 wordsafe help read                                                # view documentation on read command
 ```
 
+# Encryption
+
+Files are encrypted with **AES-256-GCM**, using a key derived from your
+password with **Argon2id** (64 MiB, 3 passes) and a random salt for each file.
+GCM is authenticated: a wrong password, a damaged file, or any tampering is
+detected before anything is shown to you or saved.
+
+WordSafe uses no public-key cryptography, so it is not exposed to Shor's
+algorithm. Against a quantum attacker running Grover's algorithm, AES-256 keeps
+about 128 bits of security. In practice your password is the weakest link, so
+use a long one.
+
+Files made by WordSafe 4.x and earlier still open. They are converted to the
+new format the next time you `edit` or `push` them, or right away with
+`wordsafe upgrade FILE` (add `--legacy-decrypt` or `--legacy-legacy-decrypt`
+for very old files). WordSafe 4.x cannot read upgraded files.
+
+Requires Node.js 24.7 or later.
+
 <!-- toc -->
 * [Install](#install)
 * [Example Usages](#example-usages)
+* [Encryption](#encryption)
 * [Usage](#usage)
 * [Commands](#commands)
 <!-- tocstop -->
@@ -38,7 +59,7 @@ $ npm install -g wordsafe
 $ wordsafe COMMAND
 running command...
 $ wordsafe (--version)
-wordsafe/4.0.0 darwin-arm64 node-v25.8.1
+wordsafe/4.0.0 darwin-arm64 node-v26.14.0
 $ wordsafe --help [COMMAND]
 USAGE
   $ wordsafe COMMAND
@@ -53,6 +74,7 @@ USAGE
 * [`wordsafe init FILE`](#wordsafe-init-file)
 * [`wordsafe push FILE`](#wordsafe-push-file)
 * [`wordsafe read FILE`](#wordsafe-read-file)
+* [`wordsafe upgrade FILE`](#wordsafe-upgrade-file)
 
 ## `wordsafe autocomplete [SHELL]`
 
@@ -205,4 +227,30 @@ EXAMPLES
 ```
 
 _See code: [src/commands/read.ts](https://github.com/jonsmithers/wordsafe/blob/v4.0.0/src/commands/read.ts)_
+
+## `wordsafe upgrade FILE`
+
+Re-encrypt a file in the current format (v2: Argon2id + AES-256-GCM) without opening an editor
+
+```
+USAGE
+  $ wordsafe upgrade FILE [--legacy-decrypt] [--legacy-legacy-decrypt]
+
+ARGUMENTS
+  FILE  encrypted file
+
+FLAGS
+  --legacy-decrypt
+  --legacy-legacy-decrypt
+
+DESCRIPTION
+  Re-encrypt a file in the current format (v2: Argon2id + AES-256-GCM) without opening an editor
+
+EXAMPLES
+  $ wordsafe upgrade encrypted-file
+
+  $ wordsafe upgrade encrypted-file --legacy-decrypt
+```
+
+_See code: [src/commands/upgrade.ts](https://github.com/jonsmithers/wordsafe/blob/v4.0.0/src/commands/upgrade.ts)_
 <!-- commandsstop -->
