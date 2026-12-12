@@ -62,7 +62,7 @@ $ npm install -g wordsafe
 $ wordsafe COMMAND
 running command...
 $ wordsafe (--version)
-wordsafe/5.1.0 darwin-arm64 node-v26.14.0
+wordsafe/5.1.1 darwin-arm64 node-v26.14.0
 $ wordsafe --help [COMMAND]
 USAGE
   $ wordsafe COMMAND
@@ -136,7 +136,7 @@ EXAMPLES
   $ wordsafe edit encrypted-file --editor=nano
 ```
 
-_See code: [src/commands/edit.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.0/src/commands/edit.ts)_
+_See code: [src/commands/edit.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.1/src/commands/edit.ts)_
 
 ## `wordsafe help [COMMAND]`
 
@@ -176,7 +176,7 @@ EXAMPLES
   $ wordsafe init <file>
 ```
 
-_See code: [src/commands/init.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.0/src/commands/init.ts)_
+_See code: [src/commands/init.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.1/src/commands/init.ts)_
 
 ## `wordsafe push FILE`
 
@@ -201,7 +201,7 @@ EXAMPLES
   $ wordsafe push encrypted-file
 ```
 
-_See code: [src/commands/push.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.0/src/commands/push.ts)_
+_See code: [src/commands/push.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.1/src/commands/push.ts)_
 
 ## `wordsafe read FILE`
 
@@ -229,7 +229,7 @@ EXAMPLES
   # ^ this prints decrypted file to stdout
 ```
 
-_See code: [src/commands/read.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.0/src/commands/read.ts)_
+_See code: [src/commands/read.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.1/src/commands/read.ts)_
 
 ## `wordsafe upgrade FILE`
 
@@ -255,5 +255,5 @@ EXAMPLES
   $ wordsafe upgrade encrypted-file --legacy-decrypt
 ```
 
-_See code: [src/commands/upgrade.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.0/src/commands/upgrade.ts)_
+_See code: [src/commands/upgrade.ts](https://github.com/jonsmithers/wordsafe/blob/v5.1.1/src/commands/upgrade.ts)_
 <!-- commandsstop -->
