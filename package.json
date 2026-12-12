@@ -1,6 +1,6 @@
 {
   "name": "wordsafe",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "author": "Jon Smithers @jonsmithers",
   "bin": {
     "wordsafe": "./bin/run"
@@ -43,24 +43,18 @@
     "@oclif/plugin-autocomplete": "^3.2.45",
     "@oclif/plugin-help": "*",
     "cli-ux": "*",
-    "combined-stream": "*",
     "secure-remove": "*",
-    "stream-to-promise": "*",
     "tmp": "^0.2.5",
     "tslib": "^2.8.1"
   },
   "devDependencies": {
-    "@oclif/test": "^4.1.18",
     "@types/chai": "^5.2.3",
-    "@types/combined-stream": "^1.0.6",
     "@types/mocha": "^10.0.10",
     "@types/node": "^25.6.0",
-    "@types/stream-to-promise": "^2.2.5",
     "@types/tmp": "^0.2.6",
     "chai": "^6.2.2",
     "eslint": "^10.2.1",
     "eslint-config-oclif": "^6.0.159",
-    "globby": "^11.1.0",
     "mocha": "^11.7.5",
     "nyc": "^18.0.0",
     "oclif": "*",
