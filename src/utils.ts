@@ -1,5 +1,5 @@
+import password from '@inquirer/password'
 import {Command, Flags} from '@oclif/core'
-import {cli} from 'cli-ux'
 import * as childProcess from 'node:child_process'
 import * as fs from 'node:fs'
 import secureRemove from 'secure-remove'
@@ -30,10 +30,36 @@ export async function openFile(editor: string, filepath: string): Promise<void> 
   })
 }
 
-/** Prompt for a password without echoing it. */
+export const prompts = {
+  /**
+   * Ask for a password without echoing it. The prompt goes to stderr, so
+   * `wordsafe read FILE --editor=cat > out.txt` writes only the file's text.
+   * Replaceable in tests.
+   */
+  async password(
+    message: string,
+    io: {input?: NodeJS.ReadableStream; output?: NodeJS.WritableStream} = {},
+  ): Promise<string> {
+    try {
+      return await password(
+        {mask: false, message, toggleMask: false},
+        {input: io.input ?? process.stdin, output: io.output ?? process.stderr},
+      )
+    } catch (error) {
+      // Ctrl+C, or stdin closed before a password was entered
+      if (error instanceof Error && error.name === 'ExitPromptError') {
+        // No cause: oclif would print the library's internal error under it.
+        // eslint-disable-next-line preserve-caught-error
+        throw new Error('Cancelled: no password entered.')
+      }
+
+      throw error
+    }
+  },
+}
+
 export async function promptPassword(message = 'Password'): Promise<string> {
-  // cli-ux types the answer as any.
-  return String(await cli.prompt(message, {required: false, type: 'hide'}))
+  return prompts.password(message)
 }
 
 export async function withTempFile(cb: (tmpfilepath: string) => Promise<void>) {

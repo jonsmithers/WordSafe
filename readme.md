@@ -46,7 +46,7 @@ for very old files). WordSafe 4.x cannot read upgraded files.
 To abandon an `edit` or `push` without saving, quit your editor with an error
 status (`:cq` in vim). WordSafe saves only when the editor exits normally.
 
-Requires Node.js 24.7 or later.
+Requires Node.js 24.19 or later (or 26.4 or later on Node 26).
 
 <!-- toc -->
 * [Install](#install)

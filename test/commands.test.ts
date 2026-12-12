@@ -1,5 +1,4 @@
 import {expect} from 'chai'
-import {cli} from 'cli-ux'
 import * as fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -10,6 +9,7 @@ import Push from '../src/commands/push'
 import Read from '../src/commands/read'
 import Upgrade from '../src/commands/upgrade'
 import encryption from '../src/encryption'
+import {prompts} from '../src/utils'
 
 const ROOT = path.resolve(__dirname, '..')
 const FIXTURES = path.join(__dirname, 'fixtures')
@@ -41,16 +41,15 @@ const seen = () => fs.readFileSync(path.join(dir, 'seen'), 'utf8')
 async function run(Cmd: {run(argv: string[], root: string): Promise<unknown>}, argv: string[], passwords: string[] = []) {
   const answers = [...passwords]
   const output: string[] = []
-  const prompt = Object.getOwnPropertyDescriptor(cli, 'prompt')!
+  const {password} = prompts
   const {error} = console
   const {write} = process.stdout
-  Object.defineProperty(cli, 'prompt', {
-    configurable: true,
-    get: () => async () => {
-      if (answers.length === 0) throw new Error('unexpected password prompt')
-      return answers.shift()
-    },
-  })
+  prompts.password = async () => {
+    const answer = answers.shift()
+    if (answer === undefined) throw new Error('unexpected password prompt')
+    return answer
+  }
+
   console.error = (...args: unknown[]) => output.push(args.join(' '))
   process.stdout.write = ((chunk: string) => {
     output.push(String(chunk))
@@ -59,7 +58,7 @@ async function run(Cmd: {run(argv: string[], root: string): Promise<unknown>}, a
   try {
     await Cmd.run(argv, ROOT)
   } finally {
-    Object.defineProperty(cli, 'prompt', prompt)
+    prompts.password = password
     console.error = error
     process.stdout.write = write
   }

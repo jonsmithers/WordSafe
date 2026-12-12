@@ -202,8 +202,9 @@ async function decryptV2(header: UntrustedHeader, headerBytes: Buffer, body: Buf
 
 async function deriveKeyV2(password: string, salt: Buffer, params: Argon2Params): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    // eslint-plugin-n lists crypto.argon2 as experimental, but Node's docs give
-    // it no experimental status and Node emits no ExperimentalWarning for it.
+    // crypto.argon2 was a release candidate from Node 24.7.0 and became stable
+    // in 24.19.0 and 26.4.0 (nodejs/node#63924), which is why "engines" starts
+    // there. eslint-plugin-n's data still lists it as experimental.
     // eslint-disable-next-line n/no-unsupported-features/node-builtins
     crypto.argon2('argon2id', {
       memory: params.memory,

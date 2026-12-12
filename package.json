@@ -7,7 +7,7 @@
   },
   "bugs": "https://github.com/jonsmithers/wordsafe/issues",
   "engines": {
-    "node": ">=24.7.0"
+    "node": "^24.19.0 || >=26.4.0"
   },
   "files": [
     "/bin",
@@ -39,10 +39,10 @@
   },
   "types": "lib/index.d.ts",
   "dependencies": {
+    "@inquirer/password": "^6.0.0",
     "@oclif/core": "^5.1.17",
     "@oclif/plugin-autocomplete": "^4.0.6",
     "@oclif/plugin-help": "^7.0.13",
-    "cli-ux": "^6.0.9",
     "secure-remove": "^2.0.0",
     "tmp": "^0.2.7",
     "tslib": "^2.9.1"

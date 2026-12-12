@@ -2,7 +2,7 @@ name: test
 
 on:
   push:
-    branches: [master]
+    branches: [node]
   pull_request:
 
 permissions:
@@ -14,8 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        # The minimum in package.json "engines" (crypto.argon2), and the newest release.
-        node: ['24.7.0', 'latest']
+        # The minimums in package.json "engines" (crypto.argon2 became stable in
+        # 24.19.0 and 26.4.0), and the newest release.
+        node: ['24.19.0', '26.4.0', 'latest']
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
