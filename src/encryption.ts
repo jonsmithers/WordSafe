@@ -27,6 +27,7 @@
  * the auth tag has been checked, so a wrong password or a tampered file can
  * never reach the editor and then be saved back over the original.
  */
+import {Buffer} from 'node:buffer'
 import * as crypto from 'node:crypto'
 import * as fs from 'node:fs'
 import path from 'node:path'
@@ -34,23 +35,21 @@ import zlib from 'node:zlib'
 
 export const FORMAT_VERSION = 2
 
-export interface DecryptOptions {
+export type DecryptOptions = {
   legacyDecryption?: boolean;
   legacyLegacyDecryption?: boolean;
 }
 
-export interface DecryptResult {
+export type DecryptResult = {
   /** 0 for the headerless legacy formats, otherwise the header's version. */
   formatVersion: number;
   plaintext: Buffer;
 }
 
-interface HeaderV1 {
-  sizeOfIv: number;
-  version: 1;
-}
+/** A parsed header from a file: untrusted until each field is checked. */
+type UntrustedHeader = Record<string, unknown>
 
-interface HeaderV2 {
+type HeaderV2 = {
   cipher: 'aes-256-gcm';
   kdf: 'argon2id';
   memory: number;
@@ -61,7 +60,7 @@ interface HeaderV2 {
   version: 2;
 }
 
-interface Argon2Params {
+type Argon2Params = {
   memory: number; // KiB
   parallelism: number;
   passes: number;
@@ -84,18 +83,18 @@ export class DecryptionError extends Error {}
 
 const encryption = {
   async decrypt(data: Buffer, password: string, opts: DecryptOptions = {}): Promise<DecryptResult> {
-    if (opts.legacyDecryption || opts.legacyLegacyDecryption) {
+    if (opts.legacyDecryption === true || opts.legacyLegacyDecryption === true) {
       return {formatVersion: 0, plaintext: decryptLegacy(data, password, opts)}
     }
 
     const {body, header, headerBytes} = parseFrame(data)
     switch (header.version) {
     case 1: {
-      return {formatVersion: 1, plaintext: decryptV1(header as HeaderV1, body, password)}
+      return {formatVersion: 1, plaintext: decryptV1(header, body, password)}
     }
 
     case 2: {
-      return {formatVersion: 2, plaintext: await decryptV2(header as HeaderV2, headerBytes, body, password)}
+      return {formatVersion: 2, plaintext: await decryptV2(header, headerBytes, body, password)}
     }
 
     default: {
@@ -145,7 +144,7 @@ const encryption = {
   },
 }
 
-function parseFrame(data: Buffer): {body: Buffer; header: {version?: unknown}; headerBytes: Buffer} {
+function parseFrame(data: Buffer): {body: Buffer; header: UntrustedHeader; headerBytes: Buffer} {
   const notWordsafe = 'This does not look like a WordSafe file. If an old version of WordSafe made it, try --legacy-decrypt or --legacy-legacy-decrypt.'
   if (data.length === 0) throw new DecryptionError(notWordsafe)
   const headerEnd = 1 + data[0]
@@ -158,8 +157,8 @@ function parseFrame(data: Buffer): {body: Buffer; header: {version?: unknown}; h
     throw new DecryptionError(notWordsafe)
   }
 
-  if (typeof header !== 'object' || header === null) throw new DecryptionError(notWordsafe)
-  return {body: data.subarray(headerEnd), header, headerBytes: data.subarray(0, headerEnd)}
+  if (typeof header !== 'object' || header === null || Array.isArray(header)) throw new DecryptionError(notWordsafe)
+  return {body: data.subarray(headerEnd), header: header as UntrustedHeader, headerBytes: data.subarray(0, headerEnd)}
 }
 
 function frameHeader(header: HeaderV2): Buffer {
@@ -168,25 +167,29 @@ function frameHeader(header: HeaderV2): Buffer {
   return Buffer.concat([Uint8Array.of(gzipped.length), gzipped])
 }
 
-async function decryptV2(header: HeaderV2, headerBytes: Buffer, body: Buffer, password: string): Promise<Buffer> {
+async function decryptV2(header: UntrustedHeader, headerBytes: Buffer, body: Buffer, password: string): Promise<Buffer> {
   if (header.cipher !== 'aes-256-gcm' || header.kdf !== 'argon2id') {
     throw new DecryptionError(`Unsupported cipher or key derivation in header (${String(header.cipher)}, ${String(header.kdf)}).`)
   }
 
+  const params = {...ARGON2_DEFAULTS}
   for (const param of ['memory', 'parallelism', 'passes'] as const) {
     const value = header[param]
-    if (!Number.isInteger(value) || value < 1 || value > ARGON2_LIMITS[param]) {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1 || value > ARGON2_LIMITS[param]) {
       throw new DecryptionError(`Invalid or unsafe key-derivation setting in header: ${param}=${String(value)}.`)
     }
+
+    params[param] = value
   }
 
-  const salt = Buffer.from(String(header.salt), 'base64')
-  const nonce = Buffer.from(String(header.nonce), 'base64')
+  if (typeof header.salt !== 'string' || typeof header.nonce !== 'string') throw new DecryptionError(BAD_PASSWORD)
+  const salt = Buffer.from(header.salt, 'base64')
+  const nonce = Buffer.from(header.nonce, 'base64')
   if (salt.length < SALT_BYTES || nonce.length !== NONCE_BYTES || body.length < TAG_BYTES) {
     throw new DecryptionError(BAD_PASSWORD)
   }
 
-  const key = await deriveKeyV2(password, salt, header)
+  const key = await deriveKeyV2(password, salt, params)
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, nonce, {authTagLength: TAG_BYTES})
   decipher.setAAD(headerBytes)
   decipher.setAuthTag(body.subarray(-TAG_BYTES))
@@ -197,8 +200,11 @@ async function decryptV2(header: HeaderV2, headerBytes: Buffer, body: Buffer, pa
   }
 }
 
-function deriveKeyV2(password: string, salt: Buffer, params: Argon2Params): Promise<Buffer> {
+async function deriveKeyV2(password: string, salt: Buffer, params: Argon2Params): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    // eslint-plugin-n lists crypto.argon2 as experimental, but Node's docs give
+    // it no experimental status and Node emits no ExperimentalWarning for it.
+    // eslint-disable-next-line n/no-unsupported-features/node-builtins
     crypto.argon2('argon2id', {
       memory: params.memory,
       message: Buffer.from(password.normalize('NFC'), 'utf8'),
@@ -206,14 +212,17 @@ function deriveKeyV2(password: string, salt: Buffer, params: Argon2Params): Prom
       parallelism: params.parallelism,
       passes: params.passes,
       tagLength: KEY_BYTES,
-    }, (error, key) => (error ? reject(error) : resolve(key)))
+    }, (error, key) => {
+      if (error) reject(error)
+      else resolve(key)
+    })
   })
 }
 
-function decryptV1(header: HeaderV1, body: Buffer, password: string): Buffer {
+function decryptV1(header: UntrustedHeader, body: Buffer, password: string): Buffer {
   if (header.sizeOfIv !== 16 || body.length < 16) throw new DecryptionError(BAD_PASSWORD)
-  const iv = body.subarray(0, header.sizeOfIv)
-  return decryptCbc(body.subarray(header.sizeOfIv), passwordToKeyV1(password), iv)
+  const iv = body.subarray(0, 16)
+  return decryptCbc(body.subarray(16), passwordToKeyV1(password), iv)
 }
 
 function decryptLegacy(data: Buffer, password: string, opts: DecryptOptions): Buffer {
@@ -239,7 +248,7 @@ function decryptCbc(ciphertext: Buffer, key: Uint8Array, iv: Uint8Array): Buffer
   }
 
   try {
-    new TextDecoder('utf8', {fatal: true}).decode(plaintext)
+    new TextDecoder('utf-8', {fatal: true}).decode(plaintext)
   } catch {
     throw new DecryptionError(BAD_PASSWORD)
   }

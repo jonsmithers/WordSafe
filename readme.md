@@ -108,7 +108,7 @@ EXAMPLES
   $ wordsafe autocomplete --refresh-cache
 ```
 
-_See code: [@oclif/plugin-autocomplete](https://github.com/oclif/plugin-autocomplete/blob/v3.2.45/src/commands/autocomplete/index.ts)_
+_See code: [@oclif/plugin-autocomplete](https://github.com/oclif/plugin-autocomplete/blob/v4.0.6/src/commands/autocomplete/index.ts)_
 
 ## `wordsafe edit FILE`
 
@@ -156,7 +156,7 @@ DESCRIPTION
   Display help for wordsafe.
 ```
 
-_See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/6.2.44/src/commands/help.ts)_
+_See code: [@oclif/plugin-help](https://github.com/oclif/plugin-help/blob/7.0.13/src/commands/help.ts)_
 
 ## `wordsafe init FILE`
 

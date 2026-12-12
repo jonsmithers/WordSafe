@@ -1,8 +1,12 @@
 import {Args} from '@oclif/core'
-import {cli} from 'cli-ux'
 
 import encryption, {FORMAT_VERSION} from '../encryption'
-import {reportOldFormat, SHARED_FLAGS, WordsafeCommand} from '../utils'
+import {
+  promptPassword,
+  reportOldFormat,
+  SHARED_FLAGS,
+  WordsafeCommand,
+} from '../utils'
 
 export default class Upgrade extends WordsafeCommand {
   static args = {
@@ -11,11 +15,13 @@ export default class Upgrade extends WordsafeCommand {
       required: true,
     }),
   }
+
   static description = `Re-encrypt a file in the current format (v${FORMAT_VERSION}: Argon2id + AES-256-GCM) without opening an editor`
   static examples = [
     '$ wordsafe upgrade encrypted-file\n',
     '$ wordsafe upgrade encrypted-file --legacy-decrypt\n',
   ]
+
   static flags = {
     ...SHARED_FLAGS.legacyDecrypt,
     ...SHARED_FLAGS.legacyLegacyDecrypt,
@@ -23,9 +29,9 @@ export default class Upgrade extends WordsafeCommand {
 
   async run() {
     const {args, flags} = await this.parse(Upgrade)
-    const file = args.file!
+    const {file} = args
 
-    const password = await cli.prompt('Password', {required: false, type: 'hide'})
+    const password = await promptPassword()
     const {formatVersion, plaintext} = await encryption.decryptFile(file, password, {
       legacyDecryption: flags['legacy-decrypt'],
       legacyLegacyDecryption: flags['legacy-legacy-decrypt'],

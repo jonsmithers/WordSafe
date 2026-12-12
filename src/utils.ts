@@ -1,4 +1,5 @@
 import {Command, Flags} from '@oclif/core'
+import {cli} from 'cli-ux'
 import * as childProcess from 'node:child_process'
 import * as fs from 'node:fs'
 import secureRemove from 'secure-remove'
@@ -11,7 +12,7 @@ import {FORMAT_VERSION} from './encryption'
  * exits with an error (for example vim's `:cq`) or is killed, so callers
  * treat that as "abort" and save nothing.
  */
-export function openFile(editor: string, filepath: string): Promise<void> {
+export async function openFile(editor: string, filepath: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const [editorCmd, ...editorArgs] = editor.split(' ')
     const p = childProcess.spawn(editorCmd, [...editorArgs, filepath], {
@@ -27,6 +28,12 @@ export function openFile(editor: string, filepath: string): Promise<void> {
     })
     p.on('error', reject)
   })
+}
+
+/** Prompt for a password without echoing it. */
+export async function promptPassword(message = 'Password'): Promise<string> {
+  // cli-ux types the answer as any.
+  return String(await cli.prompt(message, {required: false, type: 'hide'}))
 }
 
 export async function withTempFile(cb: (tmpfilepath: string) => Promise<void>) {

@@ -1,9 +1,9 @@
 import {Args} from '@oclif/core'
-import {cli} from 'cli-ux'
+import {Buffer} from 'node:buffer'
 import * as fs from 'node:fs'
 
 import encryption from '../encryption'
-import {WordsafeCommand} from '../utils'
+import {promptPassword, WordsafeCommand} from '../utils'
 
 export default class Init extends WordsafeCommand {
   static args = {
@@ -12,6 +12,7 @@ export default class Init extends WordsafeCommand {
       required: true,
     }),
   }
+
   static description = 'Set up a new encrypted text file'
   static examples = [
     '$ wordsafe init <file>\n',
@@ -19,14 +20,14 @@ export default class Init extends WordsafeCommand {
 
   async run() {
     const {args} = await this.parse(Init)
-    const file = args.file!
+    const {file} = args
 
     if (fs.existsSync(file)) {
       this.error(`${file} already exists. Refusing to overwrite it.`)
     }
 
-    const password = await cli.prompt('Password', {required: false, type: 'hide'})
-    const confirmation = await cli.prompt('Confirm password', {required: false, type: 'hide'})
+    const password = await promptPassword()
+    const confirmation = await promptPassword('Confirm password')
     if (password !== confirmation) {
       this.error('Passwords do not match.')
     }
