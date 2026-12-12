@@ -43,6 +43,9 @@ new format the next time you `edit` or `push` them, or right away with
 `wordsafe upgrade FILE` (add `--legacy-decrypt` or `--legacy-legacy-decrypt`
 for very old files). WordSafe 4.x cannot read upgraded files.
 
+To abandon an `edit` or `push` without saving, quit your editor with an error
+status (`:cq` in vim). WordSafe saves only when the editor exits normally.
+
 Requires Node.js 24.7 or later.
 
 <!-- toc -->

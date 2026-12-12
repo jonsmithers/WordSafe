@@ -39,7 +39,6 @@ export default class Read extends WordsafeCommand {
       fs.writeFileSync(tmpFile, plaintext)
       fs.chmodSync(tmpFile, 0o400) // make file readonly
       await openFile(editor, tmpFile)
-      fs.chmodSync(tmpFile, 0o200)
     })
   }
 }

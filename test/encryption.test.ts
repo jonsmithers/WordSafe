@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
 
-import encryption, {DecryptionError, FORMAT_VERSION} from '../src/encryption'
+import encryption, {DecryptionError, DecryptOptions, FORMAT_VERSION} from '../src/encryption'
 
 const PASSWORD = 'correct horse battery staple'
 const TEXT = Buffer.from('Dear diary,\nToday I upgraded my encryption. 🔐\n')
@@ -195,4 +195,27 @@ describe('encryptToFile', () => {
     expect(fs.lstatSync(link).isSymbolicLink()).to.equal(true)
     expect((await encryption.decryptFile(real, PASSWORD)).formatVersion).to.equal(FORMAT_VERSION)
   })
+})
+
+describe('fixtures made outside this codebase', () => {
+  const fixtures = path.join(__dirname, 'fixtures')
+  const expected = fs.readFileSync(path.join(fixtures, 'plaintext.txt'))
+  const cases: Array<[string, number, DecryptOptions]> = [
+    ['legacy-legacy.bin', 0, {legacyLegacyDecryption: true}],
+    ['legacy.bin', 0, {legacyDecryption: true}],
+    ['v1.bin', 1, {}],
+    ['v2.bin', 2, {}],
+  ]
+
+  for (const [file, version, opts] of cases) {
+    it(`decrypts ${file}`, async () => {
+      const {formatVersion, plaintext} = await encryption.decryptFile(path.join(fixtures, file), 'pw', opts)
+      expect(formatVersion).to.equal(version)
+      expect(plaintext.toString()).to.equal(expected.toString())
+    })
+
+    it(`rejects ${file} with the wrong password`, async () => {
+      await expectRejection(encryption.decryptFile(path.join(fixtures, file), 'wrong', opts))
+    })
+  }
 })

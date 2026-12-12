@@ -3,9 +3,17 @@
   "compilerOptions": {
     "noEmit": true,
     "rootDir": "..",
-    "types": ["node", "mocha"]
+    "types": [
+      "node",
+      "mocha"
+    ]
   },
   "references": [
-    {"path": ".."}
-  ]
+    {
+      "path": ".."
+    }
+  ],
+  "ts-node": {
+    "files": true
+  }
 }

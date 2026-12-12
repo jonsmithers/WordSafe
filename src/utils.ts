@@ -6,13 +6,25 @@ import * as tmp from 'tmp'
 
 import {FORMAT_VERSION} from './encryption'
 
-export function openFile(editor: string, filepath: string) {
+/**
+ * Open filepath in the editor and wait for it to exit. Rejects if the editor
+ * exits with an error (for example vim's `:cq`) or is killed, so callers
+ * treat that as "abort" and save nothing.
+ */
+export function openFile(editor: string, filepath: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const [editorCmd, ...editorArgs] = editor.split(' ')
     const p = childProcess.spawn(editorCmd, [...editorArgs, filepath], {
       stdio: 'inherit',
     })
-    p.on('close', resolve)
+    p.on('close', (code, signal) => {
+      if (code === 0) {
+        resolve()
+      } else {
+        const how = signal ? `was killed by ${signal}` : `exited with status ${code}`
+        reject(new Error(`Editor ${how}; nothing was saved.`))
+      }
+    })
     p.on('error', reject)
   })
 }
@@ -23,10 +35,16 @@ export async function withTempFile(cb: (tmpfilepath: string) => Promise<void>) {
     await cb(tmpFile.name)
   } finally {
     if (fs.existsSync(tmpFile.name)) {
-      logInfoToStderr(`shredding ${tmpFile.name}`)
-      await secureRemove(tmpFile.name) // shred evidence
-      logInfoToStderr(`removing ${tmpFile.name}`)
-      tmpFile.removeCallback()
+      try {
+        // The callback may have left it read-only (see read); shredding needs write access.
+        fs.chmodSync(tmpFile.name, 0o600)
+        logInfoToStderr(`shredding ${tmpFile.name}`)
+        await secureRemove(tmpFile.name) // shred evidence
+      } finally {
+        // Delete the plaintext even if shredding failed.
+        logInfoToStderr(`removing ${tmpFile.name}`)
+        tmpFile.removeCallback()
+      }
     }
   }
 }
